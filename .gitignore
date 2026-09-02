@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Python Cache
+__pycache__/
+*/__pycache__/
+*/*/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*/.pytest_cache/
+
+# Databases & local environment
+*.db
+*.sqlite3
+.env
+.env.local
+
+# OS files
+Thumbs.db
+[Dd]esktop.ini
+.DS_Store

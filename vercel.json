@@ -1,11 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "cd frontend && npm ci",
-  "buildCommand": "cd frontend && npm run build",
+  "framework": "vite",
+  "installCommand": "if [ -d frontend ]; then cd frontend && npm ci; else npm ci; fi",
+  "buildCommand": "if [ -d frontend ]; then cd frontend && npm run build; else npm run build && mkdir -p frontend && cp -r dist frontend/dist; fi",
   "outputDirectory": "frontend/dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|favicon).*)",
+      "source": "/(.*)",
       "destination": "/index.html"
     }
   ]

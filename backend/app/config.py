@@ -24,6 +24,16 @@ class Settings:
     IMD_API_KEY: str = os.getenv("IMD_API_KEY", "")
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./pralaya_ner.db")
 
+    # Comma-separated list of allowed browser origins for the API.
+    # "*" allows every origin (no cookies/credentials are used).
+    # In production set this to the exact frontend origin, for example:
+    #   ALLOWED_ORIGINS=https://disaster-phi-two.vercel.app
+    ALLOWED_ORIGINS: List[str] = [
+        origin.strip()
+        for origin in os.getenv("ALLOWED_ORIGINS", "*").split(",")
+        if origin.strip()
+    ]
+
     # Geographical Bounds for North Eastern Region (NER) of India
     NER_LAT_MIN: float = 21.5
     NER_LAT_MAX: float = 29.5
@@ -34,12 +44,14 @@ class Settings:
     MAP_DEFAULT_CENTER: Tuple[float, float] = (25.8, 93.2)
     MAP_DEFAULT_ZOOM: int = 7
 
-    # Risk Index Classification (0 - 100)
+    # Risk Index ranges (0 - 100) for documentation only.
+    # classify_risk() below is the single implementation used by the code.
+    # LOW: < 30 | MODERATE: >= 30 and < 60 | HIGH: >= 60 and <= 80 | CRITICAL: > 80
     RISK_THRESHOLDS = {
-        "LOW": (0.0, 30.0),
-        "MODERATE": (30.0, 60.0),
-        "HIGH": (60.0, 80.0),
-        "CRITICAL": (80.0, 100.0)
+        "LOW": "score < 30",
+        "MODERATE": "30 <= score < 60",
+        "HIGH": "60 <= score <= 80",
+        "CRITICAL": "score > 80"
     }
 
     # Authoritative NER States
@@ -127,5 +139,20 @@ class Settings:
         {"id": "nh54", "name": "NH-54 / NH-306 (Silchar - Aizawl Arterial Highway)", "state": "Mizoram", "length_km": 180, "risk_level": "HIGH"},
         {"id": "bhalukpong", "name": "Balipara - Charduar - Tawang (BCT Road NH-13)", "state": "Arunachal Pradesh", "length_km": 320, "risk_level": "HIGH"},
     ]
+
+def classify_risk(score: float) -> str:
+    """Return the risk category for a 0-100 score.
+
+    Single source of truth. A score of exactly 80 is HIGH; only a score
+    above 80 is CRITICAL.
+    """
+    if score > 80.0:
+        return "CRITICAL"
+    if score >= 60.0:
+        return "HIGH"
+    if score >= 30.0:
+        return "MODERATE"
+    return "LOW"
+
 
 settings = Settings()

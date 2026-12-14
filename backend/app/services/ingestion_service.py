@@ -1,7 +1,6 @@
 import httpx
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
-from app.config import settings
 
 # Authoritative Data Source Master Registry
 DATA_SOURCE_MASTER: List[Dict[str, Any]] = [
@@ -16,7 +15,9 @@ DATA_SOURCE_MASTER: List[Dict[str, Any]] = [
         "refresh_interval": "15 Minutes",
         "geographic_coverage": "North Eastern Region (NER) Radar Stations (Guwahati, Mohanbari, Agartala, Sohra)",
         "data_quality": "CALIBRATED_OPERATIONAL_GAUGE",
-        "availability_status": "AVAILABLE" if settings.IMD_API_KEY else "NOT_CONFIGURED",
+        "availability_status": "NOT_CONFIGURED",
+        "integration_type": "NOT_CONFIGURED",
+        "integration_note": "No IMD API call is implemented. An IMD_API_KEY alone does not enable this source.",
         "license_or_attribution": "Government Open Data License - India (GODL-India)",
         "attribution_url": "https://mausam.imd.gov.in"
     },
@@ -32,6 +33,8 @@ DATA_SOURCE_MASTER: List[Dict[str, Any]] = [
         "geographic_coverage": "All 8 NER States (Lat 21.5-29.5N, Lon 89.5-97.5E)",
         "data_quality": "CALIBRATED_NUMERICAL_ANALYSIS",
         "availability_status": "AVAILABLE",
+        "integration_type": "LIVE_API",
+        "integration_note": "The only live weather source. Called on every risk assessment.",
         "license_or_attribution": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
         "attribution_url": "https://open-meteo.com"
     },
@@ -41,12 +44,14 @@ DATA_SOURCE_MASTER: List[Dict[str, Any]] = [
         "source_type": "SATELLITE_PRECIPITATION",
         "provider": "NASA Goddard Space Flight Center / Earth Science",
         "endpoint": "https://gpm.nasa.gov/data/imerg",
-        "last_updated": (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat(),
-        "data_timestamp": (datetime.now(timezone.utc) - timedelta(hours=4)).isoformat(),
+        "last_updated": "N/A",
+        "data_timestamp": "N/A",
         "refresh_interval": "30 Minutes (Latency: 3h)",
         "geographic_coverage": "Global 0.1° Grid (NER Sub-grid 89.5°E - 97.5°E)",
         "data_quality": "SATELLITE_REMOTE_SENSING_L3",
-        "availability_status": "AVAILABLE",
+        "availability_status": "NOT_CONFIGURED",
+        "integration_type": "NOT_CONFIGURED",
+        "integration_note": "No GPM IMERG API call is implemented.",
         "license_or_attribution": "NASA Open Data Policy (Unrestricted Public Domain)",
         "attribution_url": "https://gpm.nasa.gov"
     },
@@ -61,7 +66,9 @@ DATA_SOURCE_MASTER: List[Dict[str, Any]] = [
         "refresh_interval": "Static / Periodic Topographic Revision",
         "geographic_coverage": "All NER Hill Corridors (Himalayas, Patkai, Barail, Khasi Hills)",
         "data_quality": "HIGH_RESOLUTION_GEOMETRIC_CALIBRATED",
-        "availability_status": "AVAILABLE",
+        "availability_status": "STATIC_DATASET",
+        "integration_type": "STATIC_DATASET",
+        "integration_note": "Static terrain values stored in terrain_service.py. No live DEM call is made.",
         "license_or_attribution": "Copernicus Open Access / Public Domain",
         "attribution_url": "https://spacedata.copernicus.eu"
     },
@@ -76,7 +83,9 @@ DATA_SOURCE_MASTER: List[Dict[str, Any]] = [
         "refresh_interval": "Post-Monsoon Disaster Mapping Cycle",
         "geographic_coverage": "North Eastern Region Landslide Hotspots",
         "data_quality": "AUTHORITATIVE_GROUND_TRUTHED",
-        "availability_status": "AVAILABLE",
+        "availability_status": "STATIC_DATASET",
+        "integration_type": "STATIC_DATASET",
+        "integration_note": "Static documented records in landslide_catalog.py. No live ISRO/NRSC call is made.",
         "license_or_attribution": "ISRO / Bhuvan Open Access Policy",
         "attribution_url": "https://www.nrsc.gov.in"
     },
@@ -86,12 +95,14 @@ DATA_SOURCE_MASTER: List[Dict[str, Any]] = [
         "source_type": "SOIL_MOISTURE",
         "provider": "NASA Jet Propulsion Laboratory & Copernicus Climate Change Service",
         "endpoint": "https://smap.jpl.nasa.gov/data/",
-        "last_updated": (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat(),
-        "data_timestamp": (datetime.now(timezone.utc) - timedelta(hours=6)).isoformat(),
+        "last_updated": "N/A",
+        "data_timestamp": "N/A",
         "refresh_interval": "Daily / 6-Hourly Latency",
         "geographic_coverage": "NER 0-7cm & 7-28cm Depth Layers",
         "data_quality": "REMOTE_SENSING_MICROWAVE_RADIOMETER",
-        "availability_status": "AVAILABLE",
+        "availability_status": "NOT_CONFIGURED",
+        "integration_type": "NOT_CONFIGURED",
+        "integration_note": "No NASA SMAP call is made. Soil moisture comes from Open-Meteo.",
         "license_or_attribution": "NASA / ESA Open Earth Observation Access",
         "attribution_url": "https://smap.jpl.nasa.gov"
     },
@@ -107,6 +118,8 @@ DATA_SOURCE_MASTER: List[Dict[str, Any]] = [
         "geographic_coverage": "Pilot Corridors (NH-10 Km 32 & Chumukedima Pagla Pahar)",
         "data_quality": "GROUND_TELEMETRY",
         "availability_status": "NOT_CONFIGURED",
+        "integration_type": "NOT_CONFIGURED",
+        "integration_note": "No IoT telemetry feed is connected.",
         "license_or_attribution": "MDoNER Internal Telemetry Protocol",
         "attribution_url": None
     },
@@ -121,9 +134,28 @@ DATA_SOURCE_MASTER: List[Dict[str, Any]] = [
         "refresh_interval": "Weekly Dynamic Sync",
         "geographic_coverage": "All 8 NER States (Roads, Hospitals, Police/SDRF Stations)",
         "data_quality": "COMMUNITY_AND_OFFICIAL_VERIFIED",
-        "availability_status": "AVAILABLE",
+        "availability_status": "STATIC_DATASET",
+        "integration_type": "STATIC_DATASET",
+        "integration_note": "Static documented roads and hospitals in infrastructure_service.py. No live OSM/Overpass call is made.",
         "license_or_attribution": "Open Database License (ODbL) 1.0",
         "attribution_url": "https://www.openstreetmap.org"
+    },
+    {
+        "source_key": "sentinel2_visual_change",
+        "source_name": "Sentinel-2 Surface Reflectance Change Detection",
+        "source_type": "OPTICAL_SATELLITE",
+        "provider": "European Space Agency (ESA) / Copernicus",
+        "endpoint": "https://dataspace.copernicus.eu/",
+        "last_updated": "N/A",
+        "data_timestamp": "N/A",
+        "refresh_interval": "5-Day Revisit",
+        "geographic_coverage": "NER Hill Corridors",
+        "data_quality": "OPTICAL_REMOTE_SENSING",
+        "availability_status": "NOT_CONFIGURED",
+        "integration_type": "NOT_CONFIGURED",
+        "integration_note": "No Sentinel-2 imagery call is implemented. No change data is reported.",
+        "license_or_attribution": "Copernicus Open Access",
+        "attribution_url": "https://dataspace.copernicus.eu"
     }
 ]
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { History, X, Play, SkipForward, SkipBack, ShieldAlert, Clock, Database, ChevronRight } from 'lucide-react';
+import { apiFetch, apiErrorText } from '../api';
 
 export default function HistoricalReplayModal({ isOpen, onClose }) {
   const [events, setEvents] = useState([]);
@@ -7,27 +8,33 @@ export default function HistoricalReplayModal({ isOpen, onClose }) {
   const [replayData, setReplayData] = useState(null);
   const [currentStepIdx, setCurrentStepIdx] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!isOpen) return;
-    fetch('/api/replay/events')
-      .then(res => res.json())
+    apiFetch('/api/replay/events')
       .then(data => {
         setEvents(data.events || []);
       })
-      .catch(err => console.error(err));
+      .catch(err => {
+        console.error(err);
+        setError(apiErrorText(err));
+      });
   }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !selectedEventId) return;
     setLoading(true);
-    fetch(`/api/replay/${selectedEventId}`)
-      .then(res => res.json())
+    apiFetch(`/api/replay/${encodeURIComponent(selectedEventId)}`)
       .then(data => {
         setReplayData(data);
         setCurrentStepIdx(0);
+        setError(null);
       })
-      .catch(err => console.error(err))
+      .catch(err => {
+        console.error(err);
+        setError(apiErrorText(err));
+      })
       .finally(() => setLoading(false));
   }, [isOpen, selectedEventId]);
 
@@ -53,8 +60,8 @@ export default function HistoricalReplayModal({ isOpen, onClose }) {
             <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
               <span>{replayData?.title || 'Historical Replay Mode'}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Reconstructs exact real meteorological and slope conditions leading up to major recorded landslide disasters in NER.
+                            <p className="text-xs text-slate-400 mt-0.5">
+              Reconstructs the documented meteorological and slope conditions before major recorded landslide disasters in NER.
             </p>
           </div>
           <button onClick={onClose} className="p-1 rounded hover:bg-graphite-800 text-slate-400 hover:text-white">
@@ -81,6 +88,13 @@ export default function HistoricalReplayModal({ isOpen, onClose }) {
               </button>
             ))}
           </div>
+
+          {error && (
+            <div className="rounded border border-red-800 bg-red-950/60 p-3 text-xs text-red-200">
+              <div className="font-mono font-bold uppercase text-[11px]">Replay data unavailable</div>
+              <div className="mt-0.5 break-words">{error}</div>
+            </div>
+          )}
 
           {/* Replay Details */}
           {replayData && currentStep && (
@@ -164,7 +178,7 @@ export default function HistoricalReplayModal({ isOpen, onClose }) {
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 font-bold uppercase">
                       {currentStep.system_status}
                     </span>
-                    <span className="text-[10px] font-mono text-slate-400">Model Confidence: {currentStep.model_confidence}%</span>
+                    <span className="text-[10px] font-mono text-slate-400">Assessment Confidence: {currentStep.model_confidence}%</span>
                   </div>
                   <p className="text-slate-200 leading-relaxed text-xs">
                     {currentStep.narrative}

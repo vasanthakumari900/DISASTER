@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from app.services.terrain_service import NER_TERRAIN_NODES
-from app.services.ml_risk_engine import MLRiskEngine
+from app.services.risk_engine import RuleBasedRiskEngine
 
 class ScenarioService:
     @classmethod
@@ -30,10 +30,10 @@ class ScenarioService:
 
         for node in nodes_to_test:
             # Baseline evaluation
-            baseline = await MLRiskEngine.evaluate_node_risk(node["node_id"])
+            baseline = await RuleBasedRiskEngine.evaluate_node_risk(node["node_id"])
 
             # Scenario projected evaluation with specified rainfall surge
-            projected = await MLRiskEngine.evaluate_node_risk(
+            projected = await RuleBasedRiskEngine.evaluate_node_risk(
                 node["node_id"],
                 rainfall_override_pct=rainfall_increase_pct,
                 soil_override_pct=soil_saturation_override_pct
@@ -115,6 +115,6 @@ class ScenarioService:
             "newly_escalated_zones_count": len(newly_escalated_nodes),
             "critical_risk_zones": critical_zones,
             "exposed_road_segments": road_details,
-            "methodology": "Baseline live observations were held constant while precipitation features were perturbed by the requested scenario delta. The full ML Risk Engine was re-executed without any fabricated values.",
+            "methodology": "Baseline live observations were held constant while precipitation features were perturbed by the requested scenario delta. The full rule-based risk engine was re-executed without any fabricated values.",
             "disclaimer": "SCENARIO ANALYSIS: Never confuse these projections with live telemetry. Designed exclusively for emergency response drills, contingency planning, and evacuation preparedness."
         }

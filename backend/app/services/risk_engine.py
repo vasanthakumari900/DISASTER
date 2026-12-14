@@ -4,10 +4,17 @@ from typing import Dict, Any, List, Optional
 from app.services.terrain_service import TerrainService
 from app.services.landslide_catalog import LandslideCatalogService
 from app.services.ingestion_service import IngestionService
-from app.config import settings
+from app.config import settings, classify_risk
 
-class MLRiskEngine:
-    MODEL_VERSION = "PRALAYA-RF-v2.6-NER"
+class RuleBasedRiskEngine:
+    # This engine is deterministic and rule-based. It is NOT a trained ML model.
+    MODEL_VERSION = "PRALAYA-RBA-v2.6-NER"
+    ENGINE_TYPE = "RULE_BASED_DETERMINISTIC"
+    ENGINE_DISCLOSURE = (
+        "Rule-based deterministic risk score. No trained machine learning "
+        "model is used. Scores are computed from live weather, static terrain "
+        "values and static historical records."
+    )
 
     @classmethod
     async def evaluate_node_risk(
@@ -17,8 +24,9 @@ class MLRiskEngine:
         soil_override_pct: Optional[float] = None
     ) -> Dict[str, Any]:
         """
-        Runs ML Landslide Risk Engine against real terrain DEM, live meteorological observations,
-        satellite soil moisture, and ISRO/NRSC historical inventory.
+        Runs the rule-based Landslide Risk Assessment against real terrain DEM,
+        live meteorological observations, soil moisture, and the ISRO/NRSC
+        historical inventory.
         """
         node = TerrainService.get_node_by_id(node_id)
         if not node:
@@ -45,7 +53,7 @@ class MLRiskEngine:
         available_sources = {
             "terrain_dem": "Copernicus DEM 30m / SRTM",
             "historical_inventory": "ISRO / NRSC Landslide Atlas",
-            "soil_moisture": "Satellite-Derived (NASA SMAP / Copernicus)"
+            "soil_moisture": "Open-Meteo soil moisture 0-7cm (model-derived)"
         }
 
         if weather["status"] == "AVAILABLE" or weather["status"] == "LIVE_DATA":
@@ -91,7 +99,7 @@ class MLRiskEngine:
             "distance_to_historical_landslide_km": dist_hist_km
         }
 
-        # 6. Random Forest Decision Surface & Feature Contributions
+        # 6. Rule-Based Physical Decision Model & Feature Contributions
         # Physical weights based on Geotechnical Factor of Safety:
         # Landslide probability is driven by:
         # a) Driving shear stress: slope gradient, terrain roughness, elevation pressure
@@ -142,15 +150,8 @@ class MLRiskEngine:
         raw_index = slope_score + rain72_score + soil_score + hist_score
         overall_risk = round(min(100.0, max(0.0, raw_index)), 1)
 
-        # Classify Landslide Risk Index
-        if overall_risk >= 80.0:
-            category = "CRITICAL"
-        elif overall_risk >= 60.0:
-            category = "HIGH"
-        elif overall_risk >= 30.0:
-            category = "MODERATE"
-        else:
-            category = "LOW"
+        # Classify Landslide Risk Index with the shared platform thresholds.
+        category = classify_risk(overall_risk)
 
         # Model confidence discounted dynamically based on missing data
         base_confidence = 94.0
@@ -184,11 +185,11 @@ class MLRiskEngine:
             },
             {
                 "feature_name": "soil_saturation_pct",
-                "display_name": "Satellite-Derived Soil Saturation",
+                "display_name": "Soil Moisture Saturation (0-7cm)",
                 "contribution_pct": c_soil,
                 "value": soil_sat,
                 "unit": "%",
-                "source": "Satellite Remote Sensing (NASA SMAP / Copernicus 0-7cm)",
+                "source": "Open-Meteo Soil Moisture 0-7cm (model-derived)",
                 "timestamp": weather.get("observation_timestamp") or "N/A"
             },
             {
@@ -218,6 +219,8 @@ class MLRiskEngine:
             "data_completeness": data_completeness,
             "data_freshness": weather.get("freshness_label", "UPDATED RECENTLY"),
             "model_version": cls.MODEL_VERSION,
+            "engine_type": cls.ENGINE_TYPE,
+            "engine_disclosure": cls.ENGINE_DISCLOSURE,
             "prediction_timestamp": now_iso,
             "features_used": features,
             "rain_trigger": {
@@ -233,7 +236,7 @@ class MLRiskEngine:
                 "saturation_pct": soil_sat,
                 "volumetric_water_content": weather.get("soil_moisture_vol"),
                 "unit": "% saturation",
-                "source": "Satellite Observation (NASA SMAP / Copernicus)",
+                "source": "Open-Meteo Soil Moisture 0-7cm (model-derived)",
                 "timestamp": weather.get("observation_timestamp"),
                 "physical_sensor_status": "NOT_CONFIGURED (Using Satellite-Derived Observation)"
             },
@@ -254,11 +257,13 @@ class MLRiskEngine:
                 "timestamp": hist["nearest_event"]["event_date"]
             },
             "visual_change_signal": {
-                "status": "MONITORED",
+                "status": "NOT_CONFIGURED",
                 "indicator": "Vegetation Canopy Disturbance & Slope Scarp Index",
                 "source": "Sentinel-2 Surface Reflectance (ESA / Copernicus)",
-                "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                "timestamp": "N/A",
+                "note": "No Sentinel-2 imagery integration is configured. No change data is reported."
             },
             "primary_contributors": primary_contributors,
-            "available_sources": available_sources
+            "available_sources": available_sources,
+            "scoring_method": cls.ENGINE_DISCLOSURE
         }

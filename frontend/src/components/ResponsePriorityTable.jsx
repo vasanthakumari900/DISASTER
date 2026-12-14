@@ -31,7 +31,7 @@ export default function ResponsePriorityTable({ riskNodes = [], onInspectNode })
 
             // Explainable Reason
             const reasonParts = [];
-            if (node.overall_risk_score >= 80) reasonParts.push(`Critical Landslide Risk (${node.overall_risk_score}/100)`);
+            if (isCrit) reasonParts.push(`Critical Landslide Risk (${node.overall_risk_score}/100)`);
             else reasonParts.push(`High Landslide Risk (${node.overall_risk_score}/100)`);
 
             if (node.features_used?.slope_degrees >= 38) reasonParts.push(`Steep topography (${node.features_used.slope_degrees}°)`);

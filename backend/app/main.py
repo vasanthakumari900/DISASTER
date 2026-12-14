@@ -11,7 +11,7 @@ from app.services.ingestion_service import IngestionService, DATA_SOURCE_MASTER
 from app.services.terrain_service import TerrainService
 from app.services.landslide_catalog import LandslideCatalogService
 from app.services.infrastructure_service import InfrastructureService
-from app.services.ml_risk_engine import MLRiskEngine
+from app.services.risk_engine import RuleBasedRiskEngine
 from app.services.alert_service import AlertService
 from app.services.vision_service import VisionService
 from app.services.scenario_service import ScenarioService
@@ -38,11 +38,14 @@ app = FastAPI(
     version=settings.VERSION
 )
 
-# Enable CORS for local and web frontends
+# Enable CORS for the local and deployed frontends.
+# The wildcard and credentials combination is rejected by browsers, so
+# credentials are only enabled when explicit origins are configured.
+_cors_origins = settings.ALLOWED_ORIGINS or ["*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_cors_origins,
+    allow_credentials="*" not in _cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -109,7 +112,9 @@ def health_check():
     return {
         "status": "HEALTHY",
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "model_version": MLRiskEngine.MODEL_VERSION,
+        "model_version": RuleBasedRiskEngine.MODEL_VERSION,
+        "engine_type": RuleBasedRiskEngine.ENGINE_TYPE,
+        "engine_disclosure": RuleBasedRiskEngine.ENGINE_DISCLOSURE,
         "zero_mock_enforcement": True,
         "active_ner_states": list(settings.STATES.keys()),
         "data_sources_registered": len(DATA_SOURCE_MASTER)
@@ -156,14 +161,16 @@ async def get_regional_risk_grid(state: Optional[str] = Query(None, description=
 
     for node in nodes:
         try:
-            res = await MLRiskEngine.evaluate_node_risk(node["node_id"])
+            res = await RuleBasedRiskEngine.evaluate_node_risk(node["node_id"])
             assessments.append(res)
         except Exception as e:
             continue
 
     return {
         "count": len(assessments),
-        "model_version": MLRiskEngine.MODEL_VERSION,
+        "model_version": RuleBasedRiskEngine.MODEL_VERSION,
+        "engine_type": RuleBasedRiskEngine.ENGINE_TYPE,
+        "engine_disclosure": RuleBasedRiskEngine.ENGINE_DISCLOSURE,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "assessments": assessments
     }
@@ -176,7 +183,7 @@ async def inspect_location_risk(node_id: str):
     Returns exact feature contributions, units, sources, and data freshness.
     """
     try:
-        inspection = await MLRiskEngine.evaluate_node_risk(node_id)
+        inspection = await RuleBasedRiskEngine.evaluate_node_risk(node_id)
         return inspection
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))

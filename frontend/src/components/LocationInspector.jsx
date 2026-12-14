@@ -54,7 +54,7 @@ export default function LocationInspector({ nodeData, onClose }) {
   }
 
   return (
-    <div className="w-[440px] h-full bg-graphite-900 border-l border-graphite-800 flex flex-col z-20 shadow-2xl overflow-hidden font-sans">
+    <div className="absolute inset-y-0 right-0 w-full sm:w-[440px] h-full bg-graphite-900 border-l border-graphite-800 flex flex-col z-30 shadow-2xl overflow-hidden font-sans">
       {/* Inspector Header */}
       <div className="p-4 border-b border-graphite-800 bg-graphite-950 flex items-center justify-between">
         <div>
@@ -99,11 +99,11 @@ export default function LocationInspector({ nodeData, onClose }) {
             <span className="text-sm font-mono text-slate-500">/ 100</span>
           </div>
 
-          {/* Model Confidence & Completeness */}
+          {/* Assessment Confidence & Completeness */}
           <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-graphite-800/80 text-xs">
             <div>
               <div className="text-[11px] text-slate-400 flex items-center justify-between">
-                <span>Model Confidence</span>
+                <span>Assessment Confidence</span>
                 <span className="font-mono text-pralaya-cyan font-semibold">{model_confidence}%</span>
               </div>
               <div className="w-full bg-graphite-800 h-1.5 rounded mt-1 overflow-hidden">
@@ -128,6 +128,10 @@ export default function LocationInspector({ nodeData, onClose }) {
             </span>
             <span className="text-slate-500">{model_version}</span>
           </div>
+
+          <p className="mt-2 text-[10px] font-mono text-amber-500/90 leading-relaxed">
+            RULE-BASED SCORING. This score is calculated by deterministic rules. No trained ML model is used.
+          </p>
         </div>
 
         {/* Explainable AI: Feature Contributions */}
@@ -143,7 +147,7 @@ export default function LocationInspector({ nodeData, onClose }) {
           </div>
 
           <p className="text-[11px] text-slate-400 leading-relaxed">
-            Dynamic physical feature contributions decomposed from the random forest decision surface:
+            Physical feature contributions from the rule-based scoring model. This is not a trained machine learning model:
           </p>
 
           <div className="space-y-2.5 mt-2">
@@ -209,9 +213,11 @@ export default function LocationInspector({ nodeData, onClose }) {
               </span>
             </div>
             <div className="text-[11px] text-slate-400 space-y-0.5 mt-1 border-t border-graphite-800/60 pt-1">
-              <div className="flex justify-between">
-                <span>Observation Mode:</span>
-                <span className="text-emerald-400">Satellite SMAP / Copernicus</span>
+              <div className="flex justify-between gap-2">
+                <span>Observation Source:</span>
+                <span className="text-emerald-400 truncate max-w-[210px]" title={soil_condition.source || ''}>
+                  {soil_condition.source || 'Open-Meteo Soil Moisture'}
+                </span>
               </div>
               <div className="flex justify-between text-slate-500 text-[10px]">
                 <span>Physical IoT Hardware:</span>

@@ -12,7 +12,9 @@ class DataSourceDTO(BaseModel):
     refresh_interval: str
     geographic_coverage: str
     data_quality: str
-    availability_status: str  # AVAILABLE, DATA_UNAVAILABLE, SOURCE_TEMPORARILY_UNREACHABLE, NOT_CONFIGURED
+    availability_status: str  # AVAILABLE, STATIC_DATASET, DATA_UNAVAILABLE, NOT_CONFIGURED
+    integration_type: Optional[str] = None  # LIVE_API, STATIC_DATASET, NOT_CONFIGURED
+    integration_note: Optional[str] = None
     license_or_attribution: str
     attribution_url: Optional[str] = None
 
@@ -46,7 +48,9 @@ class LocationIntelligenceDTO(BaseModel):
     state: str
     district: str
     overall_risk_score: float
-    risk_category: str  # LOW, MODERATE, HIGH, CRITICAL
+    # LOW: <30, MODERATE: 30-<60, HIGH: 60-80, CRITICAL: >80
+    risk_category: str
+    engine_type: Optional[str] = None  # RULE_BASED_DETERMINISTIC
     model_confidence: float  # Dynamically penalized when sources unavailable
     data_completeness: float
     data_freshness: str  # e.g. "UPDATED 4 MINUTES AGO", "DATA DELAY DETECTED"

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldAlert, AlertCircle, ChevronUp, ChevronDown, CheckCircle2, ArrowRight } from 'lucide-react';
 
-export default function AlertsPanel({ alerts = [], onSelectAlertLocation }) {
+export default function AlertsPanel({ alerts = [], onSelectAlertLocation, apiOnline = null }) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -19,12 +19,12 @@ export default function AlertsPanel({ alerts = [], onSelectAlertLocation }) {
             Active Warning & Early Warning Feed
           </span>
           <span className="text-xs font-mono font-bold px-1.5 py-0.2 rounded bg-red-950 text-pralaya-crimson border border-red-800">
-            {alerts.length} Active
+            {apiOnline === false ? 'Feed unavailable' : `${alerts.length} Active`}
           </span>
         </div>
 
         <div className="flex items-center space-x-2 text-xs text-slate-400">
-          <span className="text-[11px] font-mono hidden sm:inline">Priority Sorted • Model & IMD Warning Direct Feed</span>
+          <span className="text-[11px] font-mono hidden sm:inline">Priority Sorted • Rule-Based Risk Engine Feed</span>
           {collapsed ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </div>
       </div>
@@ -33,10 +33,17 @@ export default function AlertsPanel({ alerts = [], onSelectAlertLocation }) {
       {!collapsed && (
         <div className="flex-1 overflow-x-auto p-3 flex space-x-3">
           {alerts.length === 0 ? (
-            <div className="flex items-center justify-center w-full text-xs text-slate-500 font-mono">
-              <CheckCircle2 className="w-4 h-4 mr-2 text-emerald-500" />
-              NO CRITICAL ALERTS DETECTED AT PRESENT. ENVIRONMENTAL PARAMETERS ARE BELOW WARNING THRESHOLDS.
-            </div>
+            apiOnline === false ? (
+              <div className="flex items-center justify-center w-full text-xs text-red-300 font-mono">
+                <ShieldAlert className="w-4 h-4 mr-2 text-pralaya-crimson" />
+                ALERT FEED UNAVAILABLE. THE BACKEND API DID NOT ANSWER. NO ALERT STATUS IS CLAIMED.
+              </div>
+            ) : (
+              <div className="flex items-center justify-center w-full text-xs text-slate-500 font-mono">
+                <CheckCircle2 className="w-4 h-4 mr-2 text-emerald-500" />
+                NO CRITICAL ALERTS DETECTED AT PRESENT. ENVIRONMENTAL PARAMETERS ARE BELOW WARNING THRESHOLDS.
+              </div>
+            )
           ) : (
             alerts.map((alert, idx) => {
               const isCrit = alert.priority_level === 1;

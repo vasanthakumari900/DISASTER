@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FileCheck2, X, Upload, Camera, Check, ShieldCheck, AlertCircle, Eye } from 'lucide-react';
+import { apiFetch, apiErrorText } from '../api';
 
 export default function FieldReportModal({ isOpen, onClose, onReportSubmitted }) {
   const [activeSubTab, setActiveSubTab] = useState('submit'); // 'submit' or 'queue'
@@ -19,12 +20,15 @@ export default function FieldReportModal({ isOpen, onClose, onReportSubmitted })
   const [previewUrl, setPreviewUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmissionResult, setLastSubmissionResult] = useState(null);
+  const [error, setError] = useState(null);
 
   const fetchReports = () => {
-    fetch('/api/field-reports')
-      .then(res => res.json())
+    apiFetch('/api/field-reports')
       .then(data => setReports(data.reports || []))
-      .catch(err => console.error(err));
+      .catch(err => {
+        console.error(err);
+        setError(apiErrorText(err));
+      });
   };
 
   useEffect(() => {
@@ -39,6 +43,14 @@ export default function FieldReportModal({ isOpen, onClose, onReportSubmitted })
     const file = e.target.files[0];
     if (!file) return;
 
+    // Keep the request under Vercel's 4.5 MB request body limit.
+    if (file.size > 3 * 1024 * 1024) {
+      setError('Image is larger than 3 MB. Select a smaller photo.');
+      e.target.value = '';
+      return;
+    }
+    setError(null);
+
     const reader = new FileReader();
     reader.onloadend = () => {
       setImageBase64(reader.result);
@@ -49,45 +61,64 @@ export default function FieldReportModal({ isOpen, onClose, onReportSubmitted })
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError(null);
+
+    const latNum = parseFloat(lat);
+    const lonNum = parseFloat(lon);
+    if (!Number.isFinite(latNum) || latNum < -90 || latNum > 90) {
+      setError('Latitude must be a number between -90 and 90.');
+      return;
+    }
+    if (!Number.isFinite(lonNum) || lonNum < -180 || lonNum > 180) {
+      setError('Longitude must be a number between -180 and 180.');
+      return;
+    }
+    if (!description.trim()) {
+      setError('Describe what you observed before you submit.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload = {
         reporter_name: reporterName || "Citizen Observer",
         state,
         district,
-        lat: parseFloat(lat),
-        lon: parseFloat(lon),
+        lat: latNum,
+        lon: lonNum,
         location_description: locationDesc,
         incident_category: category,
         description,
         image_base64: imageBase64 || null
       };
 
-      const res = await fetch('/api/field-reports', {
+      const data = await apiFetch('/api/field-reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
       setLastSubmissionResult(data.report);
       fetchReports();
       if (onReportSubmitted) onReportSubmitted();
     } catch (err) {
       console.error(err);
+      setError(apiErrorText(err));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleVerify = async (reportId, action) => {
+    setError(null);
     try {
-      await fetch(`/api/field-reports/${reportId}/verify?action=${action}&reviewer=District%20Magistrate%20Operations`, {
+      await apiFetch(`/api/field-reports/${encodeURIComponent(reportId)}/verify?action=${action}&reviewer=District%20Magistrate%20Operations`, {
         method: 'POST'
       });
       fetchReports();
       if (onReportSubmitted) onReportSubmitted();
     } catch (err) {
       console.error(err);
+      setError(apiErrorText(err));
     }
   };
 
@@ -141,6 +172,13 @@ export default function FieldReportModal({ isOpen, onClose, onReportSubmitted })
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6">
+          {error && (
+            <div className="mb-4 flex items-start gap-2 rounded border border-red-800 bg-red-950/60 p-3 text-xs text-red-200">
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <div className="break-words">{error}</div>
+            </div>
+          )}
+
           {activeSubTab === 'submit' ? (
             <div className="space-y-6">
               {lastSubmissionResult ? (

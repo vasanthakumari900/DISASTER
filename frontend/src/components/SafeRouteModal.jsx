@@ -1,19 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { Navigation, X, AlertTriangle, ShieldCheck, Clock, MapPin, ArrowRight } from 'lucide-react';
+import { apiFetch, apiErrorText } from '../api';
 
 export default function SafeRouteModal({ isOpen, onClose }) {
   const [corridors, setCorridors] = useState(['sevoke_gangtok', 'dimapur_kohima', 'guwahati_shillong']);
   const [selectedCorridor, setSelectedCorridor] = useState('sevoke_gangtok');
   const [routeData, setRouteData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!isOpen) return;
     setLoading(true);
-    fetch(`/api/routes/calculate?corridor=${selectedCorridor}`)
-      .then(res => res.json())
+    setError(null);
+    apiFetch(`/api/routes/calculate?corridor=${encodeURIComponent(selectedCorridor)}`)
       .then(data => setRouteData(data))
-      .catch(err => console.error(err))
+      .catch(err => {
+        console.error(err);
+        setRouteData(null);
+        setError(apiErrorText(err));
+      })
       .finally(() => setLoading(false));
   }, [isOpen, selectedCorridor]);
 
@@ -64,6 +70,17 @@ export default function SafeRouteModal({ isOpen, onClose }) {
               ))}
             </div>
           </div>
+
+          {error && (
+            <div className="rounded border border-red-800 bg-red-950/60 p-3 text-xs text-red-200">
+              <div className="font-mono font-bold uppercase text-[11px]">Route data unavailable</div>
+              <div className="mt-0.5 break-words">{error}</div>
+            </div>
+          )}
+
+          {loading && !routeData && !error && (
+            <p className="text-xs font-mono text-slate-400">Loading corridor geometry…</p>
+          )}
 
           {routeData && (
             <div className="space-y-4">

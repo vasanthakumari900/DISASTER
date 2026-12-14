@@ -1,17 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import { Database, X, CheckCircle2, AlertTriangle, ExternalLink, ShieldCheck, RefreshCw } from 'lucide-react';
+import { apiFetch, apiErrorText } from '../api';
 
 export default function DataSourceTransparencyModal({ isOpen, onClose }) {
   const [sources, setSources] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [loadedAt, setLoadedAt] = useState(null);
 
   useEffect(() => {
     if (!isOpen) return;
     setLoading(true);
-    fetch('/api/sources')
-      .then(res => res.json())
-      .then(data => setSources(data.sources || []))
-      .catch(err => console.error(err))
+    setError(null);
+    apiFetch('/api/sources')
+      .then(data => {
+        setSources(data.sources || []);
+        setLoadedAt(new Date().toLocaleString());
+      })
+      .catch(err => {
+        console.error(err);
+        setError(apiErrorText(err));
+      })
       .finally(() => setLoading(false));
   }, [isOpen]);
 
@@ -51,14 +60,27 @@ export default function DataSourceTransparencyModal({ isOpen, onClose }) {
               </span>
             </div>
             <span className="font-mono text-[10px] uppercase text-cyan-300">
-              {sources.length} Registered Providers
+              {sources.length} Registered Providers{loadedAt ? ` • Loaded ${loadedAt}` : ''}
             </span>
           </div>
+
+          {error && (
+            <div className="rounded border border-red-800 bg-red-950/60 p-3 text-xs text-red-200">
+              <div className="font-mono font-bold uppercase text-[11px]">Source registry unavailable</div>
+              <div className="mt-0.5 break-words">{error}</div>
+            </div>
+          )}
+
+          {loading && sources.length === 0 && (
+            <p className="text-xs font-mono text-slate-400">Loading source registry…</p>
+          )}
 
           <div className="space-y-3">
             {sources.map((src, idx) => {
               const isAvail = src.availability_status === 'AVAILABLE';
+              const isStatic = src.availability_status === 'STATIC_DATASET';
               const isNotConfig = src.availability_status === 'NOT_CONFIGURED';
+              const statusLabel = isStatic ? 'STATIC DATASET' : src.availability_status;
 
               return (
                 <div
@@ -80,12 +102,14 @@ export default function DataSourceTransparencyModal({ isOpen, onClose }) {
                       <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border uppercase flex items-center gap-1 ${
                         isAvail
                           ? 'bg-emerald-950 text-emerald-400 border-emerald-800'
+                          : isStatic
+                          ? 'bg-cyan-950 text-cyan-300 border-cyan-800'
                           : isNotConfig
                           ? 'bg-graphite-800 text-slate-400 border-graphite-700'
                           : 'bg-red-950 text-red-400 border-red-800'
                       }`}>
                         {isAvail ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
-                        <span>{src.availability_status}</span>
+                        <span>{statusLabel}</span>
                       </span>
                     </div>
                   </div>
@@ -112,6 +136,16 @@ export default function DataSourceTransparencyModal({ isOpen, onClose }) {
                       </div>
                     </div>
                   </div>
+
+                  {src.integration_note && (
+                    <div className="text-[10px] font-mono text-slate-400 bg-graphite-900 px-3 py-1.5 rounded border border-graphite-800/80">
+                      <span className="text-slate-500 uppercase">Integration:</span>{' '}
+                      <span className={isAvail ? 'text-emerald-400' : isStatic ? 'text-cyan-300' : 'text-amber-400'}>
+                        {src.integration_type || src.availability_status}
+                      </span>
+                      <span className="text-slate-400"> — {src.integration_note}</span>
+                    </div>
+                  )}
 
                   <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 bg-graphite-900 px-3 py-1.5 rounded border border-graphite-800/80">
                     <span className="truncate max-w-md">Endpoint: {src.endpoint}</span>

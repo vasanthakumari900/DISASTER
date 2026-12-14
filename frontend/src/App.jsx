@@ -3,12 +3,12 @@ import Header from './components/Header';
 import GisMap from './components/GisMap';
 import LocationInspector from './components/LocationInspector';
 import AlertsPanel from './components/AlertsPanel';
-import ResponsePriorityTable from './components/ResponsePriorityTable';
 import ScenarioSimulatorModal from './components/ScenarioSimulatorModal';
 import HistoricalReplayModal from './components/HistoricalReplayModal';
 import FieldReportModal from './components/FieldReportModal';
 import SafeRouteModal from './components/SafeRouteModal';
 import DataSourceTransparencyModal from './components/DataSourceTransparencyModal';
+import { apiFetch, apiErrorText } from './api';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('map');
@@ -23,65 +23,66 @@ export default function App() {
   const [alerts, setAlerts] = useState([]);
   const [selectedNodeId, setSelectedNodeId] = useState('SK-001');
   const [selectedNodeData, setSelectedNodeData] = useState(null);
-  const [lastSyncTime, setLastSyncTime] = useState(new Date().toLocaleTimeString());
+  const [lastSyncTime, setLastSyncTime] = useState(null);
+  const [apiError, setApiError] = useState(null);
+  const [apiOnline, setApiOnline] = useState(null);
 
   // Fetch Risk Grid
   const loadRiskGrid = async (state) => {
     try {
-      const url = state && state !== 'all' ? `/api/risk/grid?state=${state}` : '/api/risk/grid';
-      const res = await fetch(url);
-      const data = await res.json();
+      const query = state && state !== 'all' ? `?state=${encodeURIComponent(state)}` : '';
+      const data = await apiFetch(`/api/risk/grid${query}`);
       setRiskNodes(data.assessments || []);
       setLastSyncTime(new Date().toLocaleTimeString());
+      setApiError(null);
+      setApiOnline(true);
     } catch (e) {
-      console.error("Failed to load risk grid:", e);
+      console.error('Failed to load risk grid:', e);
+      setApiError(apiErrorText(e));
+      setApiOnline(false);
     }
   };
 
   // Fetch Historical Landslides
   const loadHistorical = async (state) => {
     try {
-      const url = state && state !== 'all' ? `/api/landslides/historical?state=${state}` : '/api/landslides/historical';
-      const res = await fetch(url);
-      const data = await res.json();
+      const query = state && state !== 'all' ? `?state=${encodeURIComponent(state)}` : '';
+      const data = await apiFetch(`/api/landslides/historical${query}`);
       setHistoricalEvents(data.events || []);
     } catch (e) {
-      console.error(e);
+      console.error('Failed to load historical landslides:', e);
     }
   };
 
   // Fetch Infrastructure
   const loadInfrastructure = async (state) => {
     try {
-      const url = state && state !== 'all' ? `/api/infrastructure?state=${state}` : '/api/infrastructure';
-      const res = await fetch(url);
-      const data = await res.json();
+      const query = state && state !== 'all' ? `?state=${encodeURIComponent(state)}` : '';
+      const data = await apiFetch(`/api/infrastructure${query}`);
       setInfrastructure(data.assets || []);
     } catch (e) {
-      console.error(e);
+      console.error('Failed to load infrastructure:', e);
     }
   };
 
   // Fetch Field Reports
   const loadFieldReports = async (state) => {
     try {
-      const url = state && state !== 'all' ? `/api/field-reports?state=${state}` : '/api/field-reports';
-      const res = await fetch(url);
-      const data = await res.json();
+      const query = state && state !== 'all' ? `?state=${encodeURIComponent(state)}` : '';
+      const data = await apiFetch(`/api/field-reports${query}`);
       setFieldReports(data.reports || []);
     } catch (e) {
-      console.error(e);
+      console.error('Failed to load field reports:', e);
     }
   };
 
   // Fetch Alerts
   const loadAlerts = async () => {
     try {
-      const res = await fetch('/api/alerts');
-      const data = await res.json();
+      const data = await apiFetch('/api/alerts');
       setAlerts(data.active_alerts || []);
     } catch (e) {
-      console.error(e);
+      console.error('Failed to load alerts:', e);
     }
   };
 
@@ -89,13 +90,10 @@ export default function App() {
   const inspectNode = async (nodeId) => {
     setSelectedNodeId(nodeId);
     try {
-      const res = await fetch(`/api/risk/inspect/${nodeId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setSelectedNodeData(data);
-      }
+      const data = await apiFetch(`/api/risk/inspect/${encodeURIComponent(nodeId)}`);
+      setSelectedNodeData(data);
     } catch (e) {
-      console.error("Failed to inspect node:", e);
+      console.error('Failed to inspect node:', e);
     }
   };
 
@@ -115,6 +113,7 @@ export default function App() {
     }, 30000);
 
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedState]);
 
   return (
@@ -129,12 +128,13 @@ export default function App() {
         setAlarmMuted={setAlarmMuted}
         lastSyncTime={lastSyncTime}
         activeAlertCount={alerts.length}
+        apiOnline={apiOnline}
       />
 
       {/* Main Operations Body */}
       <div className="flex-1 flex relative overflow-hidden">
         {/* Left/Center GIS Map Canvas */}
-        <div className="flex-1 h-full relative">
+        <div className="flex-1 h-full relative min-w-0">
           <GisMap
             riskNodes={riskNodes}
             historicalEvents={historicalEvents}
@@ -143,6 +143,7 @@ export default function App() {
             selectedNodeId={selectedNodeId}
             onSelectNode={(nodeId) => inspectNode(nodeId)}
             selectedState={selectedState}
+            apiError={apiError}
           />
         </div>
 
@@ -158,9 +159,9 @@ export default function App() {
       {/* Bottom Live Alerts Feed */}
       <AlertsPanel
         alerts={alerts}
+        apiOnline={apiOnline}
         onSelectAlertLocation={(alert) => {
-          // If alert matches a node id
-          const found = riskNodes.find(n => n.lat === alert.lat && n.lon === alert.lon);
+          const found = riskNodes.find((n) => n.coordinates?.lat === alert.lat && n.coordinates?.lon === alert.lon);
           if (found) inspectNode(found.node_id);
         }}
       />

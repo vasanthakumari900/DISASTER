@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Sliders, X, AlertTriangle, CloudRain, Shield, Activity, ArrowRight, Route } from 'lucide-react';
+import { apiFetch, apiErrorText } from '../api';
 
 export default function ScenarioSimulatorModal({ isOpen, onClose }) {
   const [rainfallPct, setRainfallPct] = useState(50);
@@ -8,11 +9,13 @@ export default function ScenarioSimulatorModal({ isOpen, onClose }) {
   const [stateFilter, setStateFilter] = useState('all');
   const [loading, setLoading] = useState(false);
   const [scenarioResult, setScenarioResult] = useState(null);
+  const [error, setError] = useState(null);
 
   if (!isOpen) return null;
 
   const runSimulation = async () => {
     setLoading(true);
+    setError(null);
     try {
       const payload = {
         rainfall_increase_pct: parseFloat(rainfallPct),
@@ -21,15 +24,16 @@ export default function ScenarioSimulatorModal({ isOpen, onClose }) {
         state_filter: stateFilter === 'all' ? null : stateFilter
       };
 
-      const res = await fetch('/api/scenarios/simulate', {
+      const data = await apiFetch('/api/scenarios/simulate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
-      });
-      const data = await res.json();
+      }, 90000);
       setScenarioResult(data);
     } catch (err) {
       console.error(err);
+      setScenarioResult(null);
+      setError(apiErrorText(err));
     } finally {
       setLoading(false);
     }
@@ -55,7 +59,7 @@ export default function ScenarioSimulatorModal({ isOpen, onClose }) {
               <span>What-If Landslide Risk Simulator</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Perturbs live meteorological baselines to stress-test slope stability, highway lifelines, and emergency response.
+              Perturbs live meteorological baselines to stress-test slope stability, highway lifelines, and emergency response. Scores use deterministic rule-based scoring, not a trained ML model.
             </p>
           </div>
           <button onClick={onClose} className="p-1 rounded hover:bg-graphite-800 text-slate-400 hover:text-white">
@@ -142,9 +146,19 @@ export default function ScenarioSimulatorModal({ isOpen, onClose }) {
               className="px-5 py-2.5 rounded bg-pralaya-amber text-graphite-950 font-bold text-xs font-mono uppercase hover:bg-amber-400 transition-all flex items-center space-x-2 disabled:opacity-50"
             >
               <Activity className="w-4 h-4" />
-              <span>{loading ? 'Re-running Random Forest Inference...' : 'Execute What-If Projection'}</span>
+              <span>{loading ? 'Re-running Rule-Based Risk Assessment...' : 'Execute What-If Projection'}</span>
             </button>
           </div>
+
+          {error && (
+            <div className="flex items-start gap-2 rounded border border-red-800 bg-red-950/60 p-3 text-xs text-red-200">
+              <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-mono font-bold uppercase text-[11px]">Simulation did not run</div>
+                <div className="mt-0.5 break-words">{error}</div>
+              </div>
+            </div>
+          )}
 
           {/* Results Display */}
           {scenarioResult && (
@@ -202,6 +216,12 @@ export default function ScenarioSimulatorModal({ isOpen, onClose }) {
                     ))
                   )}
                 </div>
+              </div>
+
+              {/* Provenance */}
+              <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 border-t border-graphite-800 pt-2">
+                <span>SCENARIO {scenarioResult.scenario_id}</span>
+                <span>BASELINE OBSERVED AT {scenarioResult.baseline_timestamp}</span>
               </div>
 
               {/* Disclaimer */}

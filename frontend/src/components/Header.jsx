@@ -22,7 +22,8 @@ export default function Header({
   alarmMuted,
   setAlarmMuted,
   lastSyncTime,
-  activeAlertCount
+  activeAlertCount,
+  apiOnline = null
 }) {
   return (
     <header className="h-16 bg-graphite-900 border-b border-graphite-800 px-4 flex items-center justify-between select-none z-30 relative shadow-md">
@@ -36,18 +37,58 @@ export default function Header({
             <h1 className="text-lg font-bold tracking-wider text-slate-100 flex items-center font-mono">
               PRALAYA <span className="text-pralaya-cyan ml-1.5 font-sans font-semibold text-xs px-1.5 py-0.5 rounded bg-cyan-950 border border-pralaya-cyan/30">AI v2.6</span>
             </h1>
-            <span className="text-[10px] uppercase font-mono px-2 py-0.5 bg-emerald-950/80 text-pralaya-emerald border border-pralaya-emerald/40 rounded flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-pralaya-emerald animate-ping" />
-              Live Data
+            <span
+              className={`text-[10px] uppercase font-mono px-2 py-0.5 border rounded flex items-center gap-1 ${
+                apiOnline === true
+                  ? 'bg-emerald-950/80 text-pralaya-emerald border-pralaya-emerald/40'
+                  : apiOnline === false
+                  ? 'bg-red-950/80 text-pralaya-crimson border-pralaya-crimson/40'
+                  : 'bg-graphite-800 text-slate-300 border-graphite-700'
+              }`}
+              title={
+                apiOnline === true
+                  ? `Last successful API update: ${lastSyncTime || 'just now'}`
+                  : apiOnline === false
+                  ? 'The backend API did not answer. Live values are not available.'
+                  : 'Checking the backend API'
+              }
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  apiOnline === true
+                    ? 'bg-pralaya-emerald animate-ping'
+                    : apiOnline === false
+                    ? 'bg-pralaya-crimson'
+                    : 'bg-slate-400'
+                }`}
+              />
+              {apiOnline === true ? 'Live Feed' : apiOnline === false ? 'API Offline' : 'Connecting'}
             </span>
-            <span className="text-[10px] uppercase font-mono px-2 py-0.5 bg-graphite-800 text-slate-300 border border-graphite-700 rounded">
+            <span className="hidden sm:inline text-[10px] uppercase font-mono px-2 py-0.5 bg-graphite-800 text-slate-300 border border-graphite-700 rounded">
               SIH26001 • MDoNER
             </span>
           </div>
-          <p className="text-xs text-slate-400 truncate max-w-[380px]">
+          <p className="hidden md:block text-xs text-slate-400 truncate max-w-[380px]">
             Landslide Disaster Early Warning & Geospatial Intelligence • NER India
           </p>
         </div>
+      </div>
+
+      {/* Compact mode selector for small screens */}
+      <div className="lg:hidden flex items-center">
+        <select
+          value={activeTab}
+          onChange={(e) => setActiveTab(e.target.value)}
+          aria-label="Dashboard module"
+          className="bg-graphite-950 border border-graphite-800 rounded px-2 py-1.5 text-xs text-slate-200 font-medium focus:outline-none"
+        >
+          <option value="map">Operations Command</option>
+          <option value="scenario">What-If Simulator</option>
+          <option value="replay">Historical Replay</option>
+          <option value="routes">Safe Route Planner</option>
+          <option value="reports">Field Intel</option>
+          <option value="sources">Data Transparency</option>
+        </select>
       </div>
 
       {/* Center: Primary Mode Selectors */}
@@ -146,6 +187,11 @@ export default function Header({
             <option value="tripura" className="bg-graphite-900 text-slate-200">Tripura</option>
           </select>
         </div>
+
+        {/* Last successful update */}
+        <span className="hidden 2xl:inline text-[10px] font-mono text-slate-500" title="Last successful API update">
+          SYNC {lastSyncTime || '—'}
+        </span>
 
         {/* Audio Alert Toggle */}
         <button
